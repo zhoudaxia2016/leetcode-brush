@@ -1,0 +1,47 @@
+[
+  {
+    "input": [0],
+    "expected": 1,
+    "source": "example"
+  },
+  {
+    "input": [1],
+    "expected": 1,
+    "source": "edge"
+  },
+  {
+    "input": [2],
+    "expected": 2,
+    "source": "example"
+  },
+  {
+    "input": [3],
+    "expected": 3,
+    "source": "edge"
+  },
+  {
+    "input": [5],
+    "expected": 8,
+    "source": "edge"
+  },
+  {
+    "input": [7],
+    "expected": 21,
+    "source": "example"
+  },
+  {
+    "input": [10],
+    "expected": 89,
+    "source": "edge"
+  },
+  {
+    "input": [44],
+    "expected": 134903163,
+    "source": "stress"
+  },
+  {
+    "input": [100],
+    "expected": 782204094,
+    "source": "stress"
+  }
+]

@@ -1,0 +1,14 @@
+{
+  "slug": "qing-wa-tiao-tai-jie-wen-ti-lcof",
+  "title": "青蛙跳台阶问题",
+  "source": "LeetCode LCOF 10-II",
+  "functionName": "trainWays",
+  "language": "javascript",
+  "judge": {
+    "type": "exact"
+  },
+  "limits": {
+    "timeMs": 1000,
+    "memoryMb": 128
+  }
+}
