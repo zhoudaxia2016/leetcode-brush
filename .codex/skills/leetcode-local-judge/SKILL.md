@@ -29,7 +29,7 @@ description: 从 LeetCode URL 或 slug 拉取题目到本地，并完整生成�
 2. 运行 skill 自带拉题脚本：
 
 ```bash
-bash .codex/skills/leetcode-local-judge/scripts/fetch-problem.sh '<problem-url-or-slug>' [output-dir] [lang]
+node .codex/skills/leetcode-local-judge/scripts/fetch-problem.js '<problem-url-or-slug>' [output-dir] [lang]
 ```
 
 3. 确认题目目录已生成：
@@ -105,7 +105,7 @@ node ./scripts/run-cases.js '<problem-dir>'
 拉题：
 
 ```bash
-bash .codex/skills/leetcode-local-judge/scripts/fetch-problem.sh '<problem-url-or-slug>' [output-dir] [lang]
+node .codex/skills/leetcode-local-judge/scripts/fetch-problem.js '<problem-url-or-slug>' [output-dir] [lang]
 ```
 
 本地对比：
@@ -116,10 +116,10 @@ node ./scripts/run-cases.js '<problem-dir>'
 
 ## 注意
 
-- 拉题脚本优先使用 LeetCode GraphQL。
+- 拉题脚本使用 Node.js `fetch` 请求 LeetCode GraphQL。
 - 当前支持 `leetcode.cn` 和 `leetcode.com`。
 - JavaScript 模板会被规范化为 `module.exports` 导出函数，方便本地 runner 调用。
-- `fetch-problem.sh` 位于 skill 目录；`run-cases.js` 位于仓库根目录的 `scripts/` 目录。
+- `fetch-problem.js` 位于 skill 目录；`run-cases.js` 位于仓库根目录的 `scripts/` 目录。
 - 不要把 expected 写入 `cases.json`；runner 会在运行时分别计算 `answer.js` 和 `solve.js`。
 - 当前内置 judge 类型只有 `exact` 和 `mutates-first-arg`。
 - 如果 `answer.js` 或 `cases.json` 的生成存在不确定性，仍然生成草稿并在最终说明里明确指出风险。
