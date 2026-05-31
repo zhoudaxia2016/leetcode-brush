@@ -13,6 +13,22 @@ function readJson(filePath) {
   return JSON.parse(fs.readFileSync(filePath, "utf8"))
 }
 
+function normalizeCaseInput(item) {
+  if (Array.isArray(item)) {
+    return {
+      input: item
+    }
+  }
+
+  if (item && Array.isArray(item.input)) {
+    return {
+      input: item.input
+    }
+  }
+
+  throw new Error("Each case input must be an array or an object with an input array")
+}
+
 function pad(value, size = 2) {
   return String(value).padStart(size, "0")
 }
@@ -36,8 +52,47 @@ function exactEqual(left, right) {
   return JSON.stringify(left) === JSON.stringify(right)
 }
 
+function cloneValue(value) {
+  return JSON.parse(JSON.stringify(value))
+}
+
 function normalizeMemory(bytes) {
   return Number((bytes / 1024 / 1024).toFixed(3))
+}
+
+function formatSignedMs(value) {
+  if (!Number.isFinite(value)) return "-"
+  const fixed = Math.abs(value).toFixed(3)
+  return `${value >= 0 ? "+" : "-"}${fixed}`
+}
+
+function formatSignedMb(value) {
+  if (!Number.isFinite(value)) return "-"
+  const fixed = Math.abs(value).toFixed(3)
+  return `${value >= 0 ? "+" : "-"}${fixed}`
+}
+
+function formatMs(value) {
+  return Number.isFinite(value) ? value.toFixed(3) : "-"
+}
+
+function formatMb(value) {
+  return Number.isFinite(value) ? value.toFixed(3) : "-"
+}
+
+function left(value, size) {
+  return String(value).padEnd(size, " ")
+}
+
+function right(value, size) {
+  return String(value).padStart(size, " ")
+}
+
+function colorDelta(value, text) {
+  if (!Number.isFinite(value)) return text
+  if (value < 0) return `\x1b[32m${text}\x1b[0m`
+  if (value > 0) return `\x1b[31m${text}\x1b[0m`
+  return text
 }
 
 function formatError(error) {
@@ -48,20 +103,20 @@ function formatError(error) {
   }
 }
 
-async function runCase(solve, testCase) {
+async function runFunction(fn, input, judgeType) {
+  const args = cloneValue(input)
   const beforeBytes = process.memoryUsage().heapUsed
   const startedAt = performance.now()
 
   try {
-    const actual = await Promise.resolve(solve(...testCase.input))
+    const returned = await Promise.resolve(fn(...args))
+    const value = judgeType === "mutates-first-arg" ? args[0] : returned
     const timeMs = Number((performance.now() - startedAt).toFixed(3))
     const afterBytes = process.memoryUsage().heapUsed
-    const passed = exactEqual(actual, testCase.expected)
 
     return {
-      status: passed ? "accepted" : "wrong_answer",
-      actual,
-      expected: testCase.expected,
+      status: "ok",
+      value,
       timeMs,
       memory: normalizeMemory(Math.max(beforeBytes, afterBytes)),
       memoryDelta: normalizeMemory(afterBytes - beforeBytes)
@@ -75,29 +130,68 @@ async function runCase(solve, testCase) {
   }
 }
 
-function buildSummary(problem, cases, results, totalTimeMs) {
-  const passed = results.filter((item) => item.status === "accepted").length
-  const maxMemoryMb = Math.max(0, ...results.map((item) => item.memory || 0))
-  const maxTimeMs = Math.max(0, ...results.map((item) => item.timeMs || 0))
-  const withinTimeLimit = maxTimeMs <= problem.limits.timeMs
-  const withinMemoryLimit = maxMemoryMb <= problem.limits.memoryMb
+async function runCase(solve, answer, testCase, judgeType) {
+  const answerResult = await runFunction(answer, testCase.input, judgeType)
+  const solveResult = await runFunction(solve, testCase.input, judgeType)
+  const matched =
+    answerResult.status === "ok" &&
+    solveResult.status === "ok" &&
+    exactEqual(solveResult.value, answerResult.value)
+  const comparable = answerResult.status === "ok" && solveResult.status === "ok"
 
   return {
-    status: passed === cases.length ? "accepted" : "failed",
-    passed,
+    status: matched ? "matched" : "different",
+    matched,
+    deltaTimeMs: comparable
+      ? Number((solveResult.timeMs - answerResult.timeMs).toFixed(3))
+      : null,
+    deltaMemoryMb: comparable
+      ? Number((solveResult.memory - answerResult.memory).toFixed(3))
+      : null,
+    solve: solveResult,
+    answer: answerResult
+  }
+}
+
+function buildSummary(problem, cases, results, totalTimeMs) {
+  const matched = results.filter((item) => item.status === "matched").length
+  const comparable = results.filter(
+    (item) => Number.isFinite(item.deltaTimeMs) && Number.isFinite(item.deltaMemoryMb)
+  )
+  const solveTimeWins = comparable.filter((item) => item.deltaTimeMs < 0).length
+  const solveMemoryWins = comparable.filter((item) => item.deltaMemoryMb < 0).length
+  const maxMemoryMb = Math.max(
+    0,
+    ...results.flatMap((item) => [
+      item.solve && typeof item.solve.memory === "number" ? item.solve.memory : 0,
+      item.answer && typeof item.answer.memory === "number" ? item.answer.memory : 0
+    ])
+  )
+  const maxTimeMs = Math.max(
+    0,
+    ...results.flatMap((item) => [
+      item.solve ? item.solve.timeMs || 0 : 0,
+      item.answer ? item.answer.timeMs || 0 : 0
+    ])
+  )
+
+  return {
+    status: matched === cases.length ? "matched" : "different",
+    matched,
     total: cases.length,
-    passRate: Number(((passed / cases.length) * 100).toFixed(2)),
+    matchRate: Number(((matched / cases.length) * 100).toFixed(2)),
+    solveTimeWins,
+    solveTimeWinRate: comparable.length
+      ? Number(((solveTimeWins / comparable.length) * 100).toFixed(2))
+      : 0,
+    solveMemoryWins,
+    solveMemoryWinRate: comparable.length
+      ? Number(((solveMemoryWins / comparable.length) * 100).toFixed(2))
+      : 0,
+    comparable: comparable.length,
     totalTimeMs: Number(totalTimeMs.toFixed(3)),
     maxCaseTimeMs: Number(maxTimeMs.toFixed(3)),
-    peakMemoryMb: maxMemoryMb,
-    limits: {
-      timeMs: problem.limits.timeMs,
-      memoryMb: problem.limits.memoryMb
-    },
-    withinLimits: {
-      time: withinTimeLimit,
-      memory: withinMemoryLimit
-    }
+    peakMemoryMb: maxMemoryMb
   }
 }
 
@@ -107,29 +201,33 @@ async function main() {
 
   const problemDir = path.resolve(problemDirArg)
   const problem = readJson(path.join(problemDir, "problem.json"))
-  const cases = readJson(path.join(problemDir, "cases.json"))
+  const caseInputs = readJson(path.join(problemDir, "cases.json")).map(normalizeCaseInput)
   const solve = require(path.join(problemDir, "solve.js"))
+  const answer = require(path.join(problemDir, "answer.js"))
 
-  if (!Array.isArray(cases) || cases.length === 0) {
+  if (!Array.isArray(caseInputs) || caseInputs.length === 0) {
     throw new Error("cases.json must be a non-empty array")
   }
 
-  if (!problem.judge || problem.judge.type !== "exact") {
-    throw new Error("Only judge.type=exact is supported in the current runner")
+  if (!problem.judge || !["exact", "mutates-first-arg"].includes(problem.judge.type)) {
+    throw new Error("Only judge.type=exact and judge.type=mutates-first-arg are supported")
   }
 
   if (typeof solve !== "function") {
     throw new Error("solve.js must export a function")
   }
 
+  if (typeof answer !== "function") {
+    throw new Error("answer.js must export a function")
+  }
+
   const startAll = performance.now()
   const results = []
-  for (const [index, testCase] of cases.entries()) {
-    const outcome = await runCase(solve, testCase)
+  for (const [index, testCase] of caseInputs.entries()) {
+    const outcome = await runCase(solve, answer, testCase, problem.judge.type)
     results.push({
       index: index + 1,
       input: testCase.input,
-      source: testCase.source || "custom",
       ...outcome
     })
   }
@@ -140,7 +238,7 @@ async function main() {
       slug: problem.slug,
       title: problem.title
     },
-    summary: buildSummary(problem, cases, results, totalTimeMs),
+    summary: buildSummary(problem, caseInputs, results, totalTimeMs),
     cases: results
   }
 
@@ -151,24 +249,40 @@ async function main() {
 
   console.log(`Problem: ${problem.title} (${problem.slug})`)
   console.log(
-    `Result: ${report.summary.passed}/${report.summary.total} passed (${report.summary.passRate}%)`
+    `Result: ${report.summary.matched}/${report.summary.total} matched (${report.summary.matchRate}%)`
   )
   console.log(
-    `Time: total ${report.summary.totalTimeMs} ms, max case ${report.summary.maxCaseTimeMs} ms, limit ${problem.limits.timeMs} ms`
+    `Time: total ${report.summary.totalTimeMs} ms, max function ${report.summary.maxCaseTimeMs} ms`
   )
   console.log(
-    `Memory: peak ${report.summary.peakMemoryMb} MB, limit ${problem.limits.memoryMb} MB`
-  )
-  console.log(
-    `Limits: time=${report.summary.withinLimits.time ? "ok" : "exceeded"}, memory=${report.summary.withinLimits.memory ? "ok" : "exceeded"}`
+    `Memory: peak ${report.summary.peakMemoryMb} MB`
   )
 
+  console.log("")
+  console.log(
+    `${right("#", 4)}  ${left("matched", 7)}  ${right("answer ms", 10)}  ${right("solve ms", 10)}  ${right("+/- ms", 10)}  ${right("answer MB", 10)}  ${right("solve MB", 10)}  ${right("+/- MB", 10)}`
+  )
+  console.log(
+    `${"-".repeat(4)}  ${"-".repeat(7)}  ${"-".repeat(10)}  ${"-".repeat(10)}  ${"-".repeat(10)}  ${"-".repeat(10)}  ${"-".repeat(10)}  ${"-".repeat(10)}`
+  )
   for (const item of report.cases) {
+    const deltaTime = formatSignedMs(item.deltaTimeMs)
+    const deltaMemory = formatSignedMb(item.deltaMemoryMb)
     console.log(
-      `Case ${item.index}: ${item.status} | source=${item.source} | time=${item.timeMs} ms` +
-        (typeof item.memory === "number" ? ` | mem=${item.memory} MB` : "")
+      `${right(item.index, 4)}  ${left(item.matched ? "✅" : "❌️", 7)}  ${right(formatMs(item.answer.timeMs), 10)}  ${right(formatMs(item.solve.timeMs), 10)}  ${colorDelta(item.deltaTimeMs, right(deltaTime, 10))}  ${right(formatMb(item.answer.memory), 10)}  ${right(formatMb(item.solve.memory), 10)}  ${colorDelta(item.deltaMemoryMb, right(deltaMemory, 10))}`
     )
   }
+
+  console.log("")
+  console.log(
+    `Summary: matched ${report.summary.matched}/${report.summary.total} (${report.summary.matchRate}%)`
+  )
+  console.log(
+    `Solve time wins: ${report.summary.solveTimeWins}/${report.summary.comparable} (${report.summary.solveTimeWinRate}%)`
+  )
+  console.log(
+    `Solve memory wins: ${report.summary.solveMemoryWins}/${report.summary.comparable} (${report.summary.solveMemoryWinRate}%)`
+  )
 
   console.log(`Report: ${reportPath}`)
 }

@@ -1,0 +1,10 @@
+{
+  "slug": "unique-binary-search-trees",
+  "title": "不同的二叉搜索树",
+  "source": "local",
+  "functionName": "numTrees",
+  "language": "javascript",
+  "judge": {
+    "type": "exact"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "slug": "concatenation-of-consecutive-binary-numbers",
+  "title": "连接连续二进制数字",
+  "source": "leetcode-cn",
+  "frontendId": "1680",
+  "difficulty": "medium",
+  "functionName": "concatenatedBinary",
+  "language": "javascript",
+  "judge": {
+    "type": "exact"
+  }
+}

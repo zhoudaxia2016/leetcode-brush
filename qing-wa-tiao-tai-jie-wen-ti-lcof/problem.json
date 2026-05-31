@@ -6,9 +6,5 @@
   "language": "javascript",
   "judge": {
     "type": "exact"
-  },
-  "limits": {
-    "timeMs": 1000,
-    "memoryMb": 128
   }
 }

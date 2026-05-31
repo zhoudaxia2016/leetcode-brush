@@ -1,0 +1,12 @@
+{
+  "slug": "integer-break",
+  "title": "整数拆分",
+  "source": "leetcode-cn",
+  "frontendId": "343",
+  "difficulty": "medium",
+  "functionName": "integerBreak",
+  "language": "javascript",
+  "judge": {
+    "type": "exact"
+  }
+}

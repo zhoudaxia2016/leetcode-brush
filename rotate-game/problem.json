@@ -1,0 +1,10 @@
+{
+  "slug": "rotate-game",
+  "title": "轮转数组",
+  "source": "local",
+  "functionName": "rotate",
+  "language": "javascript",
+  "judge": {
+    "type": "mutates-first-arg"
+  }
+}

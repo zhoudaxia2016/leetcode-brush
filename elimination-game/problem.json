@@ -1,0 +1,12 @@
+{
+  "slug": "elimination-game",
+  "title": "消除游戏",
+  "source": "leetcode-cn",
+  "frontendId": "390",
+  "difficulty": "medium",
+  "functionName": "lastRemaining",
+  "language": "javascript",
+  "judge": {
+    "type": "exact"
+  }
+}

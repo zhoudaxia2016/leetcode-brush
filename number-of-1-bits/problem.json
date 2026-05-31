@@ -1,0 +1,10 @@
+{
+  "slug": "number-of-1-bits",
+  "title": "位1的个数",
+  "source": "local",
+  "functionName": "hammingWeight",
+  "language": "javascript",
+  "judge": {
+    "type": "exact"
+  }
+}
