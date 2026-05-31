@@ -5,7 +5,7 @@ const path = require("path")
 const { performance } = require("perf_hooks")
 
 function usage() {
-  console.error("Usage: node scripts/run-cases.js <problem-dir>")
+  console.error("Usage: node scripts/run-cases.js <problem-dir> [--outputs]")
   process.exit(1)
 }
 
@@ -93,6 +93,17 @@ function colorDelta(value, text) {
   if (value < 0) return `\x1b[32m${text}\x1b[0m`
   if (value > 0) return `\x1b[31m${text}\x1b[0m`
   return text
+}
+
+function stringifyValue(value) {
+  if (value === undefined) return "undefined"
+  return JSON.stringify(value)
+}
+
+function compactValue(value, maxLength = 48) {
+  const text = stringifyValue(value)
+  if (text.length <= maxLength) return text
+  return `${text.slice(0, maxLength - 3)}...`
 }
 
 function formatError(error) {
@@ -197,6 +208,7 @@ function buildSummary(problem, cases, results, totalTimeMs) {
 
 async function main() {
   const problemDirArg = process.argv[2]
+  const options = new Set(process.argv.slice(3))
   if (!problemDirArg) usage()
 
   const problemDir = path.resolve(problemDirArg)
@@ -271,6 +283,22 @@ async function main() {
     console.log(
       `${right(item.index, 4)}  ${left(item.matched ? "✅" : "❌️", 7)}  ${right(formatMs(item.answer.timeMs), 10)}  ${right(formatMs(item.solve.timeMs), 10)}  ${colorDelta(item.deltaTimeMs, right(deltaTime, 10))}  ${right(formatMb(item.answer.memory), 10)}  ${right(formatMb(item.solve.memory), 10)}  ${colorDelta(item.deltaMemoryMb, right(deltaMemory, 10))}`
     )
+  }
+
+  if (options.has("--outputs")) {
+    console.log("")
+    console.log("Outputs:")
+    console.log(
+      `${right("#", 4)}  ${left("input", 50)}  ${left("answer", 24)}  ${left("solve", 24)}`
+    )
+    console.log(
+      `${"-".repeat(4)}  ${"-".repeat(50)}  ${"-".repeat(24)}  ${"-".repeat(24)}`
+    )
+    for (const item of report.cases) {
+      console.log(
+        `${right(item.index, 4)}  ${left(compactValue(item.input), 50)}  ${left(compactValue(item.answer.value, 24), 24)}  ${left(compactValue(item.solve.value, 24), 24)}`
+      )
+    }
   }
 
   console.log("")
